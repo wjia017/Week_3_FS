@@ -1,6 +1,6 @@
 const bcrypt = require("bcryptjs"); // bcrypt: For hashing passwords
 const jwt = require("jsonwebtoken"); // jsonwebtoken: for signing/verifying tokens
-const users = require("../data/user"); // Importing the users array from data/user.js
+const User = require("../models/User"); // Importing the users array from data/user.js
 
 const register = async (req, res) => {
   try {
@@ -20,7 +20,9 @@ const register = async (req, res) => {
     const emailInLowerCase = email.toLowerCase();
 
     // Look for a user with this email so we don't allow duplicate accounts.
-    const existingUser = users.find((user) => user.email === emailInLowerCase);
+    const existingUser = await User.findOne({
+      email: emailInLowerCase,
+    });
     if (existingUser) {
       return res.status(400).json({ message: "User already exists" });
     }
@@ -29,15 +31,15 @@ const register = async (req, res) => {
     // a one-way hashing algorithm, salted 10 rounds, so even we (the developers)
     // can't recover the original password from what's stored.
     const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = {
+    await User.create({
       email: emailInLowerCase,
       password: hashedPassword,
-    };
+    });
 
     // NOTE: this pushes to an in-memory array (data/user.js), so registered
     // users are lost every time the server restarts. That's fine for this
     // lesson, but a real app would save this to the database instead.
-    users.push(newUser);
+    
 
     return res.status(201).json({ message: "User registered successfully" });
   } catch (e) {
@@ -60,7 +62,9 @@ const login = async (req, res) => {
 
     // Find the account being logged into. If it doesn't exist, stop here —
     // there's no password to check against.
-    const existingUser = users.find((user) => user.email === emailInLowerCase);
+    const existingUser = await User.findOne({
+      email: emailInLowerCase,
+    });
     if (!existingUser) {
       return res.status(400).json({ message: "User not found" });
     }
